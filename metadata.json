@@ -1,0 +1,6 @@
+{
+  "name": "RewardHub Pro",
+  "description": "Production-ready premium 3D rewards platform with surveys, offerwalls, ads, referrals, secure wallet, and withdrawals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
