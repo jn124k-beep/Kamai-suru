@@ -37,12 +37,14 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -60,8 +62,6 @@ import com.example.ui.theme.DarkBackground
 import com.example.ui.theme.DarkBorder
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceVariant
-import com.example.ui.theme.EmeraldLight
-import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
@@ -298,7 +298,7 @@ private fun SurveyCard(
                             .height(42.dp)
                             .testTag("btn_take_survey_${survey.id}"),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = EmeraldPrimary,
+                            containerColor = GoldPrimary,
                             contentColor = Color.Black
                         ),
                         shape = RoundedCornerShape(12.dp)
@@ -320,6 +320,13 @@ private fun SurveyWizardDialog(
     var step by remember { mutableIntStateOf(1) }
     var selectedOption by remember { mutableStateOf("Daily") }
     var isVerifyingBackend by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isVerifyingBackend) {
+        if (isVerifyingBackend) {
+            delay(800L)
+            onVerifiedSubmit()
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -457,10 +464,8 @@ private fun SurveyWizardDialog(
                             Spacer(modifier = Modifier.height(18.dp))
 
                             Button(
-                                onClick = {
-                                    isVerifyingBackend = true
-                                    onVerifiedSubmit()
-                                },
+                                onClick = { isVerifyingBackend = true },
+                                enabled = !isVerifyingBackend,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(44.dp)

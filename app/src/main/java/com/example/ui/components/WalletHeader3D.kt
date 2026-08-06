@@ -41,12 +41,8 @@ import androidx.compose.ui.unit.sp
 import com.example.model.AccountStatus
 import com.example.ui.theme.DarkBackground
 import com.example.ui.theme.DarkBorder
-import com.example.ui.theme.ElegantBorder
-import com.example.ui.theme.ElegantSurface
-import com.example.ui.theme.ElegantSurfaceVariant
-import com.example.ui.theme.EmeraldLight
-import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.EmeraldSuccess
+import com.example.ui.theme.GoldDark
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
 import com.example.ui.theme.TextMuted
@@ -68,15 +64,15 @@ fun WalletHeader3D(
             .shadow(
                 elevation = 12.dp,
                 shape = RoundedCornerShape(24.dp),
-                spotColor = EmeraldPrimary.copy(alpha = 0.4f)
+                spotColor = GoldPrimary.copy(alpha = 0.4f)
             )
             .clip(RoundedCornerShape(24.dp))
             .background(
                 brush = Brush.linearGradient(
                     colors = listOf(
+                        Color(0xFF1E1B4B),
                         Color(0xFF0F172A),
-                        Color(0xFF16181E),
-                        Color(0xFF1C1F26)
+                        Color(0xFF1E293B)
                     )
                 )
             )
@@ -84,9 +80,9 @@ fun WalletHeader3D(
                 width = 1.5.dp,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        EmeraldPrimary,
-                        EmeraldPrimary.copy(alpha = 0.4f),
-                        ElegantBorder
+                        GoldLight,
+                        GoldPrimary.copy(alpha = 0.5f),
+                        DarkBorder
                     )
                 ),
                 shape = RoundedCornerShape(24.dp)
@@ -105,12 +101,12 @@ fun WalletHeader3D(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(EmeraldPrimary.copy(alpha = 0.2f))
+                            .background(GoldPrimary.copy(alpha = 0.2f))
                     ) {
                         Icon(
                             imageVector = Icons.Default.AccountBalanceWallet,
                             contentDescription = "Wallet",
-                            tint = EmeraldPrimary,
+                            tint = GoldLight,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -119,7 +115,7 @@ fun WalletHeader3D(
                         text = "PERMANENT USD WALLET",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = EmeraldLight,
+                        color = GoldLight,
                         letterSpacing = 1.2.sp
                     )
                 }
@@ -166,7 +162,7 @@ fun WalletHeader3D(
                     text = "$",
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
-                    color = EmeraldPrimary
+                    color = GoldLight
                 )
                 Text(
                     text = String.format("%.2f", balanceUsd),
@@ -179,7 +175,7 @@ fun WalletHeader3D(
                     text = "USD",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = EmeraldLight,
+                    color = GoldPrimary,
                     modifier = Modifier.padding(bottom = 6.dp)
                 )
             }
@@ -210,14 +206,14 @@ fun WalletHeader3D(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF023825))
-                        .border(1.dp, EmeraldPrimary.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        .background(Color(0xFF431407))
+                        .border(1.dp, Color(0xFF9A3412), RoundedCornerShape(16.dp))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.MilitaryTech,
                         contentDescription = "Streak",
-                        tint = EmeraldLight,
+                        tint = GoldLight,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -225,7 +221,7 @@ fun WalletHeader3D(
                         text = "Streak: Day $dailyStreak",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = EmeraldLight
+                        color = GoldLight
                     )
                 }
             }
@@ -244,7 +240,7 @@ fun WalletHeader3D(
                         .height(46.dp)
                         .testTag("withdraw_now_button"),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = EmeraldPrimary,
+                        containerColor = GoldPrimary,
                         contentColor = DarkBackground
                     ),
                     shape = RoundedCornerShape(14.dp)

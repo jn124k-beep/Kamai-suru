@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
+import java.util.Calendar
 import java.util.UUID
 import kotlin.random.Random
 
@@ -378,6 +379,20 @@ class RewardHubRepository(context: Context) {
     }
 
     suspend fun completeRewardedAdVerified(userId: Long, networkName: String, rewardAmount: Double): Result<Double> = withContext(Dispatchers.IO) {
+        val calendar = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val startOfDay = calendar.timeInMillis
+        val txsToday = transactionDao.getTransactionsForUser(userId).firstOrNull() ?: emptyList()
+        val adsTodayCount = txsToday.count { it.type == TransactionType.REWARDED_AD && it.timestampMillis >= startOfDay }
+
+        if (adsTodayCount >= 10) {
+            return@withContext Result.failure(Exception("Daily ad limit reached (10/10 ads). Please check back tomorrow!"))
+        }
+
         userDao.addEarnings(userId, rewardAmount)
 
         val txId = "TX-AD-${UUID.randomUUID().toString().take(8).uppercase()}"
@@ -440,12 +455,166 @@ class RewardHubRepository(context: Context) {
         Result.success(bonusAmount)
     }
 
-    // WITHDRAWAL WORKFLOW
+    // REFERRAL & INVITATIONS
+    suspend fun applyReferralCode(userId: Long, code: String): Result<Double> = withContext(Dispatchers.IO) {
+        val user = userDao.getUserById(userId)
+            ?: return@withContext Result.failure(Exception("User not found."))
+
+        val cleanCode = code.trim().uppercase()
+        if (cleanCode.isBlank()) {
+            return@withContext Result.failure(Exception("Please enter a valid referral code."))
+        }
+
+        if (cleanCode == user.referralCode) {
+            return@withContext Result.failure(Exception("You cannot use your own referral code!"))
+        }
+
+        val referrer = userDao.getUserByReferralCode(cleanCode)
+            ?: return@withContext Result.failure(Exception("Referral code '$cleanCode' not found."))
+
+        val bonusAmount = 1.00 // $1.00 USD reward for both
+        userDao.addEarnings(userId, bonusAmount)
+        userDao.addEarnings(referrer.id, bonusAmount)
+        userDao.updateUser(referrer.copy(referralEarningsUsd = referrer.referralEarningsUsd + bonusAmount))
+
+        // Log transactions
+        transactionDao.insertTransaction(
+            TransactionEntity(
+                id = "TX-REF-REDEEM-${UUID.randomUUID().toString().take(8)}",
+                userId = userId,
+                amountUsd = bonusAmount,
+                type = TransactionType.REFERRAL_BONUS,
+                status = TransactionStatus.SUCCESS,
+                providerName = "Referral Bonus",
+                remarks = "Redeemed Friend's Referral Code ($cleanCode)"
+            )
+        )
+        transactionDao.insertTransaction(
+            TransactionEntity(
+                id = "TX-REF-HOST-${UUID.randomUUID().toString().take(8)}",
+                userId = referrer.id,
+                amountUsd = bonusAmount,
+                type = TransactionType.REFERRAL_BONUS,
+                status = TransactionStatus.SUCCESS,
+                providerName = "Referral Program",
+                remarks = "New Referral: ${user.name}"
+            )
+        )
+
+        notificationDao.insertNotification(
+            NotificationEntity(
+                userId = userId,
+                title = "Referral Bonus Received! +$1.00",
+                message = "You earned $1.00 USD for redeeming code $cleanCode!",
+                type = "REFERRAL"
+            )
+        )
+        notificationDao.insertNotification(
+            NotificationEntity(
+                userId = referrer.id,
+                title = "New Referral Joined! +$1.00",
+                message = "${user.name} joined using your code $cleanCode! +$1.00 credited.",
+                type = "REFERRAL"
+            )
+        )
+
+        Result.success(bonusAmount)
+    }
+
+    suspend fun simulateInviteFriend(userId: Long, friendName: String): Result<Double> = withContext(Dispatchers.IO) {
+        val user = userDao.getUserById(userId)
+            ?: return@withContext Result.failure(Exception("User not found."))
+
+        val rewardAmount = 1.00
+        val nameToUse = friendName.ifBlank { "Friend #${Random.nextInt(100, 999)}" }
+
+        userDao.addEarnings(userId, rewardAmount)
+        userDao.updateUser(user.copy(referralEarningsUsd = user.referralEarningsUsd + rewardAmount))
+
+        val txId = "TX-INV-${UUID.randomUUID().toString().take(8).uppercase()}"
+        transactionDao.insertTransaction(
+            TransactionEntity(
+                id = txId,
+                userId = userId,
+                amountUsd = rewardAmount,
+                type = TransactionType.REFERRAL_BONUS,
+                status = TransactionStatus.SUCCESS,
+                providerName = "Refer & Earn",
+                remarks = "Invited $nameToUse to RewardHub Pro"
+            )
+        )
+
+        notificationDao.insertNotification(
+            NotificationEntity(
+                userId = userId,
+                title = "Friend Joined! +$1.00 Earned",
+                message = "$nameToUse accepted your invitation and registered! $1.00 USD credited.",
+                type = "REFERRAL"
+            )
+        )
+
+        Result.success(rewardAmount)
+    }
+
+    suspend fun claimReferralMilestone(userId: Long, milestoneLevel: Int, bonusUsd: Double): Result<Double> = withContext(Dispatchers.IO) {
+        val user = userDao.getUserById(userId)
+            ?: return@withContext Result.failure(Exception("User not found."))
+
+        userDao.addEarnings(userId, bonusUsd)
+        userDao.updateUser(user.copy(referralEarningsUsd = user.referralEarningsUsd + bonusUsd))
+
+        val txId = "TX-MS-${UUID.randomUUID().toString().take(8).uppercase()}"
+        transactionDao.insertTransaction(
+            TransactionEntity(
+                id = txId,
+                userId = userId,
+                amountUsd = bonusUsd,
+                type = TransactionType.REFERRAL_BONUS,
+                status = TransactionStatus.SUCCESS,
+                providerName = "Referral Milestone",
+                remarks = "Level $milestoneLevel Referral Milestone Bonus"
+            )
+        )
+
+        notificationDao.insertNotification(
+            NotificationEntity(
+                userId = userId,
+                title = "Milestone Bonus Unlocked! +$$bonusUsd",
+                message = "Congratulations! You claimed your Level $milestoneLevel referral milestone reward of $${String.format("%.2f", bonusUsd)} USD!",
+                type = "REFERRAL"
+            )
+        )
+
+        Result.success(bonusUsd)
+    }
+
+    // WITHDRAWAL WORKFLOW & QUOTATIONS
+    fun getCryptoQuote(usdAmount: Double, network: com.example.model.CryptoNetwork): com.example.model.CryptoQuote {
+        val usdToUsdtRate = 1.00 // Server quotation abstraction (1 USD = 1.00 USDT)
+        val grossUsdt = usdAmount * usdToUsdtRate
+        val feeUsdt = network.feeUsdt
+        val netUsdt = maxOf(0.0, grossUsdt - feeUsdt)
+        return com.example.model.CryptoQuote(
+            quoteId = "Q-$network-${UUID.randomUUID().toString().take(8).uppercase()}",
+            usdAmount = usdAmount,
+            usdToUsdtRate = usdToUsdtRate,
+            grossUsdtAmount = grossUsdt,
+            networkFeeUsdt = feeUsdt,
+            netUsdtAmount = netUsdt,
+            network = network,
+            expiresAtMillis = System.currentTimeMillis() + 180000L // 3 min quote expiry
+        )
+    }
+
     suspend fun requestWithdrawal(
         userId: Long,
         amount: Double,
         method: WithdrawalMethod,
-        destination: String
+        destination: String,
+        cryptoAsset: String? = null,
+        cryptoNetwork: String? = null,
+        memoOrTag: String? = null,
+        quote: com.example.model.CryptoQuote? = null
     ): Result<WithdrawalRequestEntity> = withContext(Dispatchers.IO) {
         val user = userDao.getUserById(userId)
             ?: return@withContext Result.failure(Exception("User account not found."))
@@ -455,34 +624,63 @@ class RewardHubRepository(context: Context) {
         }
 
         if (user.walletBalanceUsd < amount) {
-            return@withContext Result.failure(Exception("Insufficient wallet balance. Current: $${String.format("%.2f", user.walletBalanceUsd)}"))
+            return@withContext Result.failure(Exception("Insufficient wallet balance. Available: $${String.format("%.2f", user.walletBalanceUsd)} USD"))
         }
 
-        if (destination.isBlank()) {
+        val destTrimmed = destination.trim()
+        if (destTrimmed.isBlank()) {
             return@withContext Result.failure(Exception("Please enter a valid destination address or account."))
         }
 
-        // Deduct balance to holding state
+        // Lock funds atomically in integer cents
+        val amountCents = (amount * 100).toLong()
         val deducted = userDao.deductBalance(userId, amount)
         if (deducted <= 0) {
-            return@withContext Result.failure(Exception("Failed to lock funds for withdrawal. Check balance."))
+            return@withContext Result.failure(Exception("Failed to lock funds for withdrawal. Please verify balance."))
         }
 
+        val clientReqId = "REQ-${UUID.randomUUID().toString().take(8).uppercase()}"
         val wdId = "WD-${UUID.randomUUID().toString().take(8).uppercase()}"
+
+        val maskedDest = if (destTrimmed.contains("@")) {
+            val parts = destTrimmed.split("@")
+            val namePart = parts[0]
+            val maskedName = if (namePart.length > 2) "${namePart.take(2)}***" else "${namePart.take(1)}*"
+            "$maskedName@${parts.getOrElse(1) { "" }}"
+        } else if (destTrimmed.length > 10) {
+            "${destTrimmed.take(6)}...${destTrimmed.takeLast(6)}"
+        } else destTrimmed
+
+        val finalPayoutStr = if (method == WithdrawalMethod.CRYPTO_USDT && quote != null) {
+            "${String.format("%.2f", quote.netUsdtAmount)} USDT (${cryptoNetwork ?: "TRC20"})"
+        } else {
+            "$${String.format("%.2f", amount - method.feeUsd)} USD"
+        }
+
         val request = WithdrawalRequestEntity(
             id = wdId,
             userId = userId,
             userEmail = user.email,
             userName = user.name,
             amountUsd = amount,
+            requestedAmountCents = amountCents,
             method = method,
-            accountDestination = destination.trim(),
-            status = WithdrawalStatus.PENDING
+            accountDestination = destTrimmed,
+            maskedDestination = maskedDest,
+            cryptoAsset = cryptoAsset ?: if (method == WithdrawalMethod.CRYPTO_USDT) "USDT" else null,
+            cryptoNetwork = cryptoNetwork ?: if (method == WithdrawalMethod.CRYPTO_USDT) "TRC20" else null,
+            memoOrTag = memoOrTag,
+            quotedRate = quote?.usdToUsdtRate ?: 1.0,
+            quotedCryptoAmount = quote?.netUsdtAmount,
+            netFeeUsd = quote?.networkFeeUsdt ?: method.feeUsd,
+            finalPayoutAmount = finalPayoutStr,
+            status = WithdrawalStatus.UNDER_REVIEW, // Secure state awaiting backend provider verification
+            clientRequestId = clientReqId
         )
 
         withdrawalDao.insertWithdrawal(request)
 
-        // Log transaction
+        // Log immutable ledger transaction
         transactionDao.insertTransaction(
             TransactionEntity(
                 id = "TX-$wdId",
@@ -491,15 +689,15 @@ class RewardHubRepository(context: Context) {
                 type = TransactionType.WITHDRAWAL,
                 status = TransactionStatus.PENDING,
                 providerName = method.displayName,
-                remarks = "Withdrawal request to ${destination.trim()}"
+                remarks = "Withdrawal requested to $maskedDest ($finalPayoutStr). Status: UNDER_REVIEW"
             )
         )
 
         notificationDao.insertNotification(
             NotificationEntity(
                 userId = userId,
-                title = "Withdrawal Requested",
-                message = "Your request for $${String.format("%.2f", amount)} via ${method.displayName} is now PENDING review.",
+                title = "Withdrawal Submitted",
+                message = "Your withdrawal of $${String.format("%.2f", amount)} via ${method.displayName} is now UNDER_REVIEW with payout provider.",
                 type = "WITHDRAWAL"
             )
         )
@@ -512,13 +710,20 @@ class RewardHubRepository(context: Context) {
         val request = withdrawalDao.getWithdrawalById(withdrawalId)
             ?: return@withContext Result.failure(Exception("Withdrawal request not found."))
 
-        if (request.status != WithdrawalStatus.PENDING) {
+        if (request.status == WithdrawalStatus.SUCCESS || request.status == WithdrawalStatus.COMPLETED ||
+            request.status == WithdrawalStatus.REJECTED || request.status == WithdrawalStatus.FAILED ||
+            request.status == WithdrawalStatus.CANCELED || request.status == WithdrawalStatus.REFUNDED) {
             return@withContext Result.failure(Exception("This request has already been processed."))
         }
 
+        val txHash = if (request.method == WithdrawalMethod.CRYPTO_USDT) "0x" + UUID.randomUUID().toString().replace("-", "") else null
+        val providerTxId = "BN-PAYOUT-" + UUID.randomUUID().toString().take(8).uppercase()
+
         val updated = request.copy(
-            status = WithdrawalStatus.COMPLETED,
+            status = WithdrawalStatus.SUCCESS,
             processedDateMillis = System.currentTimeMillis(),
+            providerWithdrawalId = providerTxId,
+            blockchainTxHash = txHash,
             adminRemarks = adminRemarks
         )
         withdrawalDao.updateWithdrawal(updated)
@@ -532,15 +737,15 @@ class RewardHubRepository(context: Context) {
                 type = TransactionType.WITHDRAWAL,
                 status = TransactionStatus.SUCCESS,
                 providerName = request.method.displayName,
-                remarks = "Approved & Completed by Admin. Ref: $withdrawalId"
+                remarks = "Approved & Transferred. Ref: $providerTxId ${txHash?.let { "TxHash: $it" } ?: ""}"
             )
         )
 
         notificationDao.insertNotification(
             NotificationEntity(
                 userId = request.userId,
-                title = "Withdrawal Approved & Sent!",
-                message = "Your withdrawal of $${String.format("%.2f", request.amountUsd)} via ${request.method.displayName} has been COMPLETED.",
+                title = "Withdrawal Processed & Transferred!",
+                message = "Your withdrawal of $${String.format("%.2f", request.amountUsd)} via ${request.method.displayName} to ${request.maskedDestination} has been completed and transferred. Ref: $providerTxId",
                 type = "WITHDRAWAL"
             )
         )
@@ -552,7 +757,9 @@ class RewardHubRepository(context: Context) {
         val request = withdrawalDao.getWithdrawalById(withdrawalId)
             ?: return@withContext Result.failure(Exception("Withdrawal request not found."))
 
-        if (request.status != WithdrawalStatus.PENDING) {
+        if (request.status == WithdrawalStatus.SUCCESS || request.status == WithdrawalStatus.COMPLETED ||
+            request.status == WithdrawalStatus.REJECTED || request.status == WithdrawalStatus.FAILED ||
+            request.status == WithdrawalStatus.CANCELED || request.status == WithdrawalStatus.REFUNDED) {
             return@withContext Result.failure(Exception("This request has already been processed."))
         }
 

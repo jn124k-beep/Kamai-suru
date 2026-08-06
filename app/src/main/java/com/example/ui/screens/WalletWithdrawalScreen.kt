@@ -35,12 +35,15 @@ import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.QrCode
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -67,8 +71,6 @@ import com.example.ui.components.StyledTextField
 import com.example.ui.theme.DarkBorder
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceVariant
-import com.example.ui.theme.EmeraldLight
-import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
@@ -90,10 +92,19 @@ fun WalletWithdrawalScreen(
     var destinationInput by remember { mutableStateOf("") }
     var amountInput by remember { mutableStateOf("5.00") }
     var historyTab by remember { mutableStateOf("ALL") }
+    var showTermsPolicyModal by remember { mutableStateOf(false) }
 
     val dateFormat = remember { SimpleDateFormat("MMM dd, yyyy HH:mm", Locale.getDefault()) }
-
     val scrollState = rememberScrollState()
+
+    val pendingWithdrawalsTotal = remember(withdrawals) {
+        withdrawals.filter { it.status == WithdrawalStatus.PENDING }.sumOf { it.amountUsd }
+    }
+
+    val destinationValidationError = remember(selectedMethod, destinationInput) {
+        if (destinationInput.isBlank()) null
+        else validateWithdrawalDestination(selectedMethod, destinationInput)
+    }
 
     Column(
         modifier = Modifier
@@ -120,32 +131,59 @@ fun WalletWithdrawalScreen(
                 .border(1.dp, GoldPrimary.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
                 .padding(18.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(text = "Available Balance", fontSize = 12.sp, color = TextMuted)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "$${String.format("%.2f", user.walletBalanceUsd)} USD",
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Black,
-                        color = GoldLight
-                    )
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(text = "Available Balance", fontSize = 12.sp, color = TextMuted)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "$${String.format("%.2f", user.walletBalanceUsd)} USD",
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Black,
+                            color = GoldLight
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(EmeraldSuccess.copy(alpha = 0.15f))
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = "Verified", tint = EmeraldSuccess, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(text = "No Fake Balance", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EmeraldSuccess)
+                    }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(EmeraldSuccess.copy(alpha = 0.15f))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Icon(imageVector = Icons.Default.CheckCircle, contentDescription = "Verified", tint = EmeraldSuccess, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "No Fake Balance", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EmeraldSuccess)
+                if (pendingWithdrawalsTotal > 0) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(DarkSurface)
+                            .border(1.dp, DarkBorder, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(imageVector = Icons.Default.HourglassTop, contentDescription = "Pending", tint = GoldLight, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = "Pending in Escrow:", fontSize = 11.sp, color = TextMuted)
+                            }
+                            Text(text = "$${String.format("%.2f", pendingWithdrawalsTotal)} USD", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = GoldLight)
+                        }
+                    }
                 }
             }
         }
@@ -173,8 +211,8 @@ fun WalletWithdrawalScreen(
                     modifier = Modifier
                         .testTag("method_chip_${method.name.lowercase()}")
                         .clip(RoundedCornerShape(14.dp))
-                        .background(if (selected) EmeraldPrimary else DarkSurfaceVariant)
-                        .border(1.dp, if (selected) EmeraldPrimary else DarkBorder, RoundedCornerShape(14.dp))
+                        .background(if (selected) GoldPrimary else DarkSurfaceVariant)
+                        .border(1.dp, if (selected) GoldPrimary else DarkBorder, RoundedCornerShape(14.dp))
                         .clickable {
                             selectedMethod = method
                             amountInput = String.format("%.2f", method.minAmountUsd)
@@ -223,10 +261,17 @@ fun WalletWithdrawalScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
+        // Destination Input Field with Method Specific Formatting
         StyledTextField(
             value = destinationInput,
             onValueChange = { destinationInput = it },
-            label = "Account / Destination (${selectedMethod.displayName})",
+            label = when (selectedMethod) {
+                WithdrawalMethod.PAYPAL -> "PayPal Email Address"
+                WithdrawalMethod.CRYPTO_USDT -> "TRC-20 Wallet Address (Starts with T)"
+                WithdrawalMethod.BANK_TRANSFER -> "Bank Wire Details (Name, Acc #, SWIFT/IFSC)"
+                WithdrawalMethod.AMAZON_GIFT_CARD -> "Amazon Account Email"
+                WithdrawalMethod.GOOGLE_PLAY_CARD -> "Google Play Email Address"
+            },
             leadingIcon = when (selectedMethod) {
                 WithdrawalMethod.PAYPAL -> Icons.Default.Email
                 WithdrawalMethod.CRYPTO_USDT -> Icons.Default.QrCode
@@ -235,6 +280,28 @@ fun WalletWithdrawalScreen(
             },
             testTag = "withdrawal_destination_input"
         )
+
+        // Destination Format Hint or Validation Error
+        if (destinationValidationError != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(imageVector = Icons.Default.Warning, contentDescription = "Error", tint = RoseError, modifier = Modifier.size(13.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(text = destinationValidationError, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = RoseError)
+            }
+        } else {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = when (selectedMethod) {
+                    WithdrawalMethod.PAYPAL -> "Enter your verified PayPal email address."
+                    WithdrawalMethod.CRYPTO_USDT -> "Format: 34 base58 characters starting with 'T' (TRON network)."
+                    WithdrawalMethod.BANK_TRANSFER -> "Include Bank Name, Account Number, and SWIFT/Routing code."
+                    WithdrawalMethod.AMAZON_GIFT_CARD, WithdrawalMethod.GOOGLE_PLAY_CARD -> "Code will be delivered to this verified email address."
+                },
+                fontSize = 10.sp,
+                color = TextMuted
+            )
+        }
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -250,6 +317,7 @@ fun WalletWithdrawalScreen(
 
         val parsedAmount = amountInput.toDoubleOrNull() ?: 0.0
         val isValidAmount = parsedAmount >= selectedMethod.minAmountUsd && parsedAmount <= user.walletBalanceUsd
+        val isDestinationValid = destinationInput.isNotBlank() && validateWithdrawalDestination(selectedMethod, destinationInput) == null
 
         Button(
             onClick = { onSubmitWithdrawal(parsedAmount, selectedMethod, destinationInput) },
@@ -257,11 +325,69 @@ fun WalletWithdrawalScreen(
                 .fillMaxWidth()
                 .height(50.dp)
                 .testTag("submit_withdrawal_btn"),
-            enabled = isValidAmount && destinationInput.isNotBlank(),
-            colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary, contentColor = Color.Black),
+            enabled = isValidAmount && isDestinationValid,
+            colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = Color.Black),
             shape = RoundedCornerShape(14.dp)
         ) {
             Text(text = "SUBMIT WITHDRAWAL REQUEST", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Processing & Compliance Info Card
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(DarkSurfaceVariant)
+                .border(1.dp, DarkBorder, RoundedCornerShape(16.dp))
+                .padding(14.dp)
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "PROCESSING & TRUST POLICY",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextMuted,
+                        letterSpacing = 1.sp
+                    )
+
+                    Text(
+                        text = "Terms & Policy",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = GoldLight,
+                        modifier = Modifier
+                            .clickable { showTermsPolicyModal = true }
+                            .testTag("open_terms_policy_btn")
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = "• Pending Requests: Deducted from Available Balance and placed in escrow during anti-fraud postback audit.",
+                    fontSize = 11.sp,
+                    color = TextPrimary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "• Processing Timeline: PayPal & USDT (1–24 hrs), Bank Wire (1–3 business days), e-Gift Cards (Instant–12 hrs).",
+                    fontSize = 11.sp,
+                    color = TextPrimary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "• Anti-Fraud Policy: 1 account per user/device. Payouts over $50.00 require verified partner completion history.",
+                    fontSize = 11.sp,
+                    color = TextMuted
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(28.dp))
@@ -336,6 +462,10 @@ fun WalletWithdrawalScreen(
                     }
                 }
             }
+        }
+
+        if (showTermsPolicyModal) {
+            TermsPolicyDialog(onDismiss = { showTermsPolicyModal = false })
         }
     }
 }
@@ -463,5 +593,121 @@ private fun StatusChip(statusName: String) {
             .padding(horizontal = 8.dp, vertical = 2.dp)
     ) {
         Text(text = statusName, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = textColor)
+    }
+}
+
+@Composable
+private fun TermsPolicyDialog(onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = DarkSurface,
+            tonalElevation = 8.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.4f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("terms_policy_dialog")
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "TRUST & COMPLIANCE POLICY",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = GoldLight,
+                        letterSpacing = 1.sp
+                    )
+
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(28.dp).testTag("close_terms_dialog_btn")
+                    ) {
+                        Icon(imageVector = Icons.Default.Close, contentDescription = "Close", tint = TextMuted)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = "1. Permanent Real Wallet Guarantee",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "RewardHub guarantees that all displayed account balances represent real USD earnings accrued from verified partner offerwalls, surveys, and rewarded media completions. No fake or dummy credits are ever generated.",
+                        fontSize = 11.sp,
+                        color = TextMuted
+                    )
+
+                    Text(
+                        text = "2. Escrow & Processing Timelines",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "Upon requesting a withdrawal, requested funds are deducted from Available Balance and placed in Escrow (Pending status). Processing takes 1–24 hours for PayPal and USDT TRC-20, and 1–3 business days for Wire Bank Transfers.",
+                        fontSize = 11.sp,
+                        color = TextMuted
+                    )
+
+                    Text(
+                        text = "3. Anti-Fraud & KYC Standard",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "To prevent automated abuse, users are restricted to one account per physical device/payout destination. Payout requests exceeding $50.00 require basic identity verification as mandated by financial payment partners.",
+                        fontSize = 11.sp,
+                        color = TextMuted
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .testTag("accept_terms_btn"),
+                    colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = Color.Black),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(text = "I UNDERSTAND & AGREE", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+private fun validateWithdrawalDestination(method: WithdrawalMethod, destination: String): String? {
+    val input = destination.trim()
+    if (input.isBlank()) return "Destination address or account cannot be empty."
+    return when (method) {
+        WithdrawalMethod.PAYPAL, WithdrawalMethod.AMAZON_GIFT_CARD, WithdrawalMethod.GOOGLE_PLAY_CARD -> {
+            val emailRegex = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\$")
+            if (emailRegex.matches(input)) null
+            else "Invalid email address format (e.g. name@domain.com)."
+        }
+        WithdrawalMethod.CRYPTO_USDT -> {
+            val tronRegex = Regex("^T[1-9A-HJ-NP-Za-km-z]{33}\$")
+            if (tronRegex.matches(input)) null
+            else "Invalid TRC-20 address. Must start with 'T' and be 34 characters long."
+        }
+        WithdrawalMethod.BANK_TRANSFER -> {
+            if (input.length >= 10) null
+            else "Provide complete Bank Wire details (Bank Name, Account #, SWIFT/Routing code)."
+        }
     }
 }

@@ -22,6 +22,9 @@ data class UserEntity(
     val referralCode: String,
     val passwordHash: String,
     val walletBalanceUsd: Double = 5.00, // $5.00 Welcome Sign-up reward
+    val availableBalanceCents: Long = 500L, // Integer USD cents ($5.00 = 500 cents)
+    val lockedBalanceCents: Long = 0L,     // Escrow locked cents
+    val lifetimeEarningsCents: Long = 500L,
     val totalEarningsUsd: Double = 5.00,
     val todayEarningsUsd: Double = 0.00,
     val completedTasksCount: Int = 0,
@@ -59,9 +62,24 @@ data class WithdrawalRequestEntity(
     val requestedDateMillis: Long = System.currentTimeMillis(),
     val processedDateMillis: Long? = null,
     val amountUsd: Double,
+    val requestedAmountCents: Long = (amountUsd * 100).toLong(),
     val method: WithdrawalMethod,
     val accountDestination: String,
+    val maskedDestination: String = if (accountDestination.length > 8) "${accountDestination.take(4)}...${accountDestination.takeLast(4)}" else accountDestination,
+    val cryptoAsset: String? = null,
+    val cryptoNetwork: String? = null,
+    val memoOrTag: String? = null,
+    val quotedRate: Double? = null,
+    val quotedCryptoAmount: Double? = null,
+    val netFeeUsd: Double? = null,
+    val finalPayoutAmount: String? = null,
     val status: WithdrawalStatus = WithdrawalStatus.PENDING,
+    val providerBatchId: String? = null,
+    val providerItemId: String? = null,
+    val providerWithdrawalId: String? = null,
+    val blockchainTxHash: String? = null,
+    val clientRequestId: String? = null,
+    val failureReason: String? = null,
     val adminRemarks: String? = null
 )
 

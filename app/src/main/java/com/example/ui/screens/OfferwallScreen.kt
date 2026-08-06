@@ -34,11 +34,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -54,8 +56,6 @@ import com.example.ui.components.FilterChip3D
 import com.example.ui.theme.DarkBorder
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceVariant
-import com.example.ui.theme.EmeraldLight
-import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
@@ -267,7 +267,7 @@ private fun OfferCard(
                             .height(42.dp)
                             .testTag("btn_claim_offer_${offer.id}"),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = EmeraldPrimary,
+                            containerColor = GoldPrimary,
                             contentColor = Color.Black
                         ),
                         shape = RoundedCornerShape(12.dp)
@@ -287,6 +287,13 @@ private fun OfferModalDialog(
     onVerifiedClaim: () -> Unit
 ) {
     var isCheckingFraudAndCallback by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isCheckingFraudAndCallback) {
+        if (isCheckingFraudAndCallback) {
+            delay(800L)
+            onVerifiedClaim()
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -404,10 +411,8 @@ private fun OfferModalDialog(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     Button(
-                        onClick = {
-                            isCheckingFraudAndCallback = true
-                            onVerifiedClaim()
-                        },
+                        onClick = { isCheckingFraudAndCallback = true },
+                        enabled = !isCheckingFraudAndCallback,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp)

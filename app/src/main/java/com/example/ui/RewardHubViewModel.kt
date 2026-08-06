@@ -11,6 +11,7 @@ import com.example.data.local.UserEntity
 import com.example.data.local.WithdrawalRequestEntity
 import com.example.data.repository.RewardHubRepository
 import com.example.model.AccountStatus
+import com.example.model.TransactionType
 import com.example.model.WithdrawalMethod
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 enum class AppTab(val label: String, val testTag: String) {
     DASHBOARD("Dashboard", "tab_dashboard"),
@@ -106,6 +108,18 @@ class RewardHubViewModel(application: Application) : AndroidViewModel(applicatio
 
     val allTransactions: StateFlow<List<TransactionEntity>> = repository.getAllTransactionsFlow()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val adsWatchedToday: StateFlow<Int> = userTransactions.flatMapLatest { txList ->
+        val calendar = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val startOfDay = calendar.timeInMillis
+        val count = txList.count { it.type == TransactionType.REWARDED_AD && it.timestampMillis >= startOfDay }
+        flowOf(count)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     init {
         viewModelScope.launch {
@@ -260,14 +274,72 @@ class RewardHubViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    // WITHDRAWALS
-    fun submitWithdrawal(amount: Double, method: WithdrawalMethod, destination: String) {
+    // REFERRALS
+    fun applyReferralCode(code: String) {
+        val userId = _currentUserId.value ?: return
+        viewModelScope.launch {
+            val res = repository.applyReferralCode(userId, code)
+            res.onSuccess { amount ->
+                _snackbarMessage.value = "Success! Applied referral code. +$${String.format("%.2f", amount)} USD added to wallet!"
+            }.onFailure { err ->
+                _snackbarMessage.value = "Referral Code Error: ${err.message}"
+            }
+        }
+    }
+
+    fun simulateInviteFriend(friendName: String) {
+        val userId = _currentUserId.value ?: return
+        viewModelScope.launch {
+            val res = repository.simulateInviteFriend(userId, friendName)
+            res.onSuccess { amount ->
+                _snackbarMessage.value = "Awesome! Friend joined. +$${String.format("%.2f", amount)} USD Referral Reward credited!"
+            }.onFailure { err ->
+                _snackbarMessage.value = err.message
+            }
+        }
+    }
+
+    fun claimReferralMilestone(milestoneLevel: Int, bonusUsd: Double) {
+        val userId = _currentUserId.value ?: return
+        viewModelScope.launch {
+            val res = repository.claimReferralMilestone(userId, milestoneLevel, bonusUsd)
+            res.onSuccess { amount ->
+                _snackbarMessage.value = "Unlocked Level $milestoneLevel Bonus! +$${String.format("%.2f", amount)} USD credited!"
+            }.onFailure { err ->
+                _snackbarMessage.value = err.message
+            }
+        }
+    }
+
+    // WITHDRAWALS & QUOTATIONS
+    fun getCryptoQuote(usdAmount: Double, network: com.example.model.CryptoNetwork): com.example.model.CryptoQuote {
+        return repository.getCryptoQuote(usdAmount, network)
+    }
+
+    fun submitWithdrawal(
+        amount: Double,
+        method: WithdrawalMethod,
+        destination: String,
+        cryptoAsset: String? = null,
+        cryptoNetwork: String? = null,
+        memoOrTag: String? = null,
+        quote: com.example.model.CryptoQuote? = null
+    ) {
         val userId = _currentUserId.value ?: return
         viewModelScope.launch {
             _isLoading.value = true
-            val res = repository.requestWithdrawal(userId, amount, method, destination)
+            val res = repository.requestWithdrawal(
+                userId = userId,
+                amount = amount,
+                method = method,
+                destination = destination,
+                cryptoAsset = cryptoAsset,
+                cryptoNetwork = cryptoNetwork,
+                memoOrTag = memoOrTag,
+                quote = quote
+            )
             res.onSuccess { req ->
-                _snackbarMessage.value = "Withdrawal request ${req.id} submitted! Status: PENDING"
+                _snackbarMessage.value = "Withdrawal request ${req.id} submitted! Status: UNDER_REVIEW with payout provider."
                 _currentTab.value = AppTab.WALLET
             }.onFailure { err ->
                 _snackbarMessage.value = "Withdrawal Failed: ${err.message}"

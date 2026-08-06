@@ -60,8 +60,6 @@ import com.example.ui.components.StatCard3D
 import com.example.ui.theme.DarkBorder
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceVariant
-import com.example.ui.theme.EmeraldLight
-import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
@@ -84,8 +82,17 @@ fun AdminPanelScreen(
     var rejectingRequest by remember { mutableStateOf<WithdrawalRequestEntity?>(null) }
     var rejectionReason by remember { mutableStateOf("High risk velocity check") }
 
-    val pendingWithdrawals = allWithdrawals.filter { it.status == WithdrawalStatus.PENDING }
-    val totalPaidOut = allWithdrawals.filter { it.status == WithdrawalStatus.COMPLETED }.sumOf { it.amountUsd }
+    val pendingWithdrawals = allWithdrawals.filter { 
+        it.status == WithdrawalStatus.PENDING || 
+        it.status == WithdrawalStatus.UNDER_REVIEW || 
+        it.status == WithdrawalStatus.PROCESSING || 
+        it.status == WithdrawalStatus.PROVIDER_PENDING || 
+        it.status == WithdrawalStatus.LEGACY_REVIEW_REQUIRED 
+    }
+    val totalPaidOut = allWithdrawals.filter { 
+        it.status == WithdrawalStatus.COMPLETED || 
+        it.status == WithdrawalStatus.SUCCESS 
+    }.sumOf { it.amountUsd }
 
     Column(
         modifier = Modifier
@@ -157,7 +164,7 @@ fun AdminPanelScreen(
                     modifier = Modifier
                         .testTag("admin_tab_${tab.lowercase().replace(" ", "_")}")
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (selected) EmeraldPrimary else DarkSurfaceVariant)
+                        .background(if (selected) GoldPrimary else DarkSurfaceVariant)
                         .clickable { activeTab = tab }
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {

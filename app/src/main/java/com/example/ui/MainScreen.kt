@@ -78,8 +78,6 @@ import com.example.ui.theme.DarkBackground
 import com.example.ui.theme.DarkBorder
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceVariant
-import com.example.ui.theme.EmeraldLight
-import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
@@ -119,6 +117,7 @@ fun MainScreen(viewModel: RewardHubViewModel) {
     val transactions by viewModel.userTransactions.collectAsStateWithLifecycle()
     val withdrawals by viewModel.userWithdrawals.collectAsStateWithLifecycle()
     val notifications by viewModel.notifications.collectAsStateWithLifecycle()
+    val adsWatchedToday by viewModel.adsWatchedToday.collectAsStateWithLifecycle()
     val allUsers by viewModel.allUsers.collectAsStateWithLifecycle()
     val allWithdrawals by viewModel.allWithdrawals.collectAsStateWithLifecycle()
 
@@ -188,8 +187,8 @@ fun MainScreen(viewModel: RewardHubViewModel) {
                                 label = { Text(text = item.tab.label, fontSize = 10.sp) },
                                 colors = NavigationRailItemDefaults.colors(
                                     selectedIconColor = Color.Black,
-                                    selectedTextColor = EmeraldLight,
-                                    indicatorColor = EmeraldPrimary,
+                                    selectedTextColor = GoldLight,
+                                    indicatorColor = GoldPrimary,
                                     unselectedIconColor = TextMuted,
                                     unselectedTextColor = TextMuted
                                 ),
@@ -231,8 +230,8 @@ fun MainScreen(viewModel: RewardHubViewModel) {
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(EmeraldPrimary.copy(alpha = 0.15f))
-                                        .border(1.dp, EmeraldPrimary, RoundedCornerShape(12.dp))
+                                        .background(GoldPrimary.copy(alpha = 0.15f))
+                                        .border(1.dp, GoldPrimary, RoundedCornerShape(12.dp))
                                         .clickable {
                                             isNotificationsView = false
                                             viewModel.selectTab(AppTab.WALLET)
@@ -243,7 +242,7 @@ fun MainScreen(viewModel: RewardHubViewModel) {
                                         text = "$${String.format("%.2f", currentUser!!.walletBalanceUsd)}",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Black,
-                                        color = EmeraldLight
+                                        color = GoldLight
                                     )
                                 }
 
@@ -327,11 +326,15 @@ fun MainScreen(viewModel: RewardHubViewModel) {
                                     )
 
                                     AppTab.ADS -> AdsScreen(
+                                        adsWatchedToday = adsWatchedToday,
                                         onAdCompleted = { net, amt -> viewModel.completeRewardedAd(net, amt) }
                                     )
 
                                     AppTab.REFERRAL -> ReferralScreen(
                                         user = currentUser!!,
+                                        onApplyReferralCode = { code -> viewModel.applyReferralCode(code) },
+                                        onSimulateInvite = { name -> viewModel.simulateInviteFriend(name) },
+                                        onClaimMilestone = { lvl, amt -> viewModel.claimReferralMilestone(lvl, amt) },
                                         onShowSnackbar = { msg -> viewModel.clearSnackbar() }
                                     )
 
@@ -395,8 +398,8 @@ fun MainScreen(viewModel: RewardHubViewModel) {
                                     },
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = Color.Black,
-                                        selectedTextColor = EmeraldLight,
-                                        indicatorColor = EmeraldPrimary,
+                                        selectedTextColor = GoldLight,
+                                        indicatorColor = GoldPrimary,
                                         unselectedIconColor = TextMuted,
                                         unselectedTextColor = TextMuted
                                     ),

@@ -54,8 +54,6 @@ import com.example.ui.components.StyledTextField
 import com.example.ui.theme.DarkBorder
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceVariant
-import com.example.ui.theme.EmeraldLight
-import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
@@ -94,13 +92,13 @@ fun ProfileScreen(
             modifier = Modifier
                 .size(80.dp)
                 .clip(CircleShape)
-                .background(EmeraldPrimary.copy(alpha = 0.2f))
-                .border(2.dp, EmeraldPrimary, CircleShape)
+                .background(GoldPrimary.copy(alpha = 0.2f))
+                .border(2.dp, GoldPrimary, CircleShape)
         ) {
             Icon(
                 imageVector = Icons.Default.Person,
                 contentDescription = "Profile Avatar",
-                tint = EmeraldPrimary,
+                tint = GoldLight,
                 modifier = Modifier.size(44.dp)
             )
         }

@@ -60,9 +60,6 @@ import com.example.ui.AuthMode
 import com.example.ui.components.StyledTextField
 import com.example.ui.theme.DarkBackground
 import com.example.ui.theme.DarkSurfaceVariant
-import com.example.ui.theme.EmeraldContainer
-import com.example.ui.theme.EmeraldLight
-import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldDark
 import com.example.ui.theme.GoldLight
@@ -134,12 +131,12 @@ fun AuthScreen(
                 modifier = Modifier
                     .size(72.dp)
                     .clip(CircleShape)
-                    .background(EmeraldPrimary.copy(alpha = 0.15f))
+                    .background(GoldPrimary.copy(alpha = 0.15f))
             ) {
                 Icon(
                     imageVector = Icons.Default.MilitaryTech,
                     contentDescription = "Logo",
-                    tint = EmeraldPrimary,
+                    tint = GoldLight,
                     modifier = Modifier.size(40.dp)
                 )
             }
@@ -150,7 +147,7 @@ fun AuthScreen(
                 text = "RewardHub Pro",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Black,
-                color = EmeraldLight,
+                color = GoldLight,
                 letterSpacing = 1.sp
             )
 
@@ -255,7 +252,7 @@ fun AuthScreen(
                                 checked = rememberMe,
                                 onCheckedChange = { rememberMe = it },
                                 colors = CheckboxDefaults.colors(
-                                    checkedColor = EmeraldPrimary,
+                                    checkedColor = GoldPrimary,
                                     uncheckedColor = TextMuted
                                 ),
                                 modifier = Modifier.testTag("remember_me_checkbox")
@@ -267,7 +264,7 @@ fun AuthScreen(
                             text = "Forgot Password?",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = EmeraldLight,
+                            color = GoldLight,
                             modifier = Modifier
                                 .testTag("forgot_password_link")
                                 .clickable { onSwitchMode(AuthMode.FORGOT_PASSWORD) }
@@ -283,7 +280,7 @@ fun AuthScreen(
                             .height(50.dp)
                             .testTag("login_submit_button"),
                         enabled = !isLoading && email.isNotBlank() && password.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary, contentColor = DarkBackground),
+                        colors = ButtonDefaults.buttonColors(containerColor = GoldPrimary, contentColor = DarkBackground),
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         if (isLoading) {
@@ -315,7 +312,7 @@ fun AuthScreen(
                             text = "Register Now",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = EmeraldLight,
+                            color = GoldLight,
                             modifier = Modifier
                                 .testTag("go_to_register_link")
                                 .clickable { onSwitchMode(AuthMode.REGISTER) }

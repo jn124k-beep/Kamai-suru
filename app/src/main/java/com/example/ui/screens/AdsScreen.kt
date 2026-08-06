@@ -48,8 +48,6 @@ import com.example.ui.theme.DarkBackground
 import com.example.ui.theme.DarkBorder
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceVariant
-import com.example.ui.theme.EmeraldLight
-import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.GoldPrimary
@@ -60,13 +58,13 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun AdsScreen(
+    adsWatchedToday: Int,
     onAdCompleted: (String, Double) -> Unit
 ) {
     val scrollState = rememberScrollState()
 
     var isPlayingAd by remember { mutableStateOf(false) }
     var adTimerSeconds by remember { mutableIntStateOf(15) }
-    var adsWatchedToday by remember { mutableIntStateOf(3) }
     var selectedNetwork by remember { mutableStateOf("UnityAds SDK") }
     var showSuccessBanner by remember { mutableStateOf(false) }
 
@@ -81,7 +79,6 @@ fun AdsScreen(
                 adTimerSeconds--
             }
             isPlayingAd = false
-            adsWatchedToday++
             showSuccessBanner = true
             onAdCompleted(selectedNetwork, rewardAmount)
         }
@@ -258,7 +255,7 @@ fun AdsScreen(
                 .testTag("play_rewarded_ad_btn"),
             enabled = !isPlayingAd && adsWatchedToday < 10,
             colors = ButtonDefaults.buttonColors(
-                containerColor = EmeraldPrimary,
+                containerColor = GoldPrimary,
                 contentColor = Color.Black
             ),
             shape = RoundedCornerShape(14.dp)

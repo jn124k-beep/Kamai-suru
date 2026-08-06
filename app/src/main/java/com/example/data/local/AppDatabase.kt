@@ -15,7 +15,7 @@ import androidx.room.TypeConverters
         OfferEntity::class,
         NotificationEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
